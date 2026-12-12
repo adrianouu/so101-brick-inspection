@@ -1,0 +1,14 @@
+# Pick server, calibration and policy I/O (Python 3.12, Linux)
+numpy>=2
+scipy>=1.14
+opencv-python>=4.10
+torch>=2.4
+rfdetr
+feetech-servo-sdk
+pyserial
+
+# Optional, for dataset_tools/:
+#   pandas pyarrow              inspect_dataset.py
+#   pandas pyarrow rerun-sdk    review_dataset_rerun.py
+# Separate environment pick/.venv-lerobot, for pick/to_lerobot.py:
+#   lerobot[dataset]==0.6.1

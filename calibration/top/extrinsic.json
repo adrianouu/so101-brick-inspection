@@ -1,0 +1,64 @@
+{
+ "T_cam_board": [
+  [
+   -0.727019,
+   -0.686345,
+   0.019319,
+   0.07865
+  ],
+  [
+   0.652194,
+   -0.6815,
+   0.331966,
+   -0.140137
+  ],
+  [
+   -0.214677,
+   0.253946,
+   0.943093,
+   0.761629
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ ],
+ "T_board_cam": [
+  [
+   -0.727019,
+   0.652194,
+   -0.214677,
+   0.312081
+  ],
+  [
+   -0.686345,
+   -0.6815,
+   0.253946,
+   -0.234935
+  ],
+  [
+   0.019319,
+   0.331966,
+   0.943093,
+   -0.673286
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ ],
+ "camera_height_above_board_m": 0.6733,
+ "camera_tilt_from_vertical_deg": 19.42,
+ "distance_to_board_origin_m": 0.7784,
+ "reprojection_px": 0.302,
+ "jitter_t_mm": [
+  0.04,
+  0.1,
+  0.29
+ ],
+ "note": "board frame: origin at the first inner chessboard corner, x along the 10-square side, z = board normal (OpenCV convention, pointing into the table for a board seen from above)"
+}

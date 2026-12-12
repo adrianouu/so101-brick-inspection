@@ -1,0 +1,38 @@
+{
+ "shoulder_pan": {
+  "min": 695,
+  "max": 3359,
+  "homing": 1365,
+  "torque": 0
+ },
+ "shoulder_lift": {
+  "min": 928,
+  "max": 3149,
+  "homing": -1149,
+  "torque": 0
+ },
+ "elbow_flex": {
+  "min": 809,
+  "max": 3022,
+  "homing": -330,
+  "torque": 0
+ },
+ "wrist_flex": {
+  "min": 961,
+  "max": 2912,
+  "homing": 1205,
+  "torque": 0
+ },
+ "wrist_roll": {
+  "min": 90,
+  "max": 4006,
+  "homing": 2026,
+  "torque": 0
+ },
+ "gripper": {
+  "min": 2008,
+  "max": 3513,
+  "homing": 1481,
+  "torque": 0
+ }
+}

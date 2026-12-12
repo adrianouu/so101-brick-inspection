@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Pipeline: see, pick, present, inspect, place">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#5b6675"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="998" height="248" rx="14" fill="#ffffff" stroke="#d5dbe3" stroke-width="2"/>
+  <g stroke="#5b6675" stroke-width="2.5" marker-end="url(#a)">
+    <path d="M188 100H212"/><path d="M380 100H404"/><path d="M572 100H596"/><path d="M788 100H812"/>
+  </g>
+  <g fill="#f4f7fb" stroke="#b9c4d2" stroke-width="1.5">
+    <rect x="24" y="36" width="162" height="128" rx="10"/>
+    <rect x="216" y="36" width="162" height="128" rx="10"/>
+    <rect x="408" y="36" width="162" height="128" rx="10"/>
+    <rect x="600" y="36" width="186" height="128" rx="10"/>
+    <rect x="816" y="36" width="162" height="128" rx="10"/>
+  </g>
+  <g text-anchor="middle" fill="#17212e" font-size="21" font-weight="700">
+    <text x="105" y="72">See</text><text x="297" y="72">Pick</text><text x="489" y="72">Present</text>
+    <text x="693" y="72">Inspect</text><text x="897" y="72">Place</text>
+  </g>
+  <g text-anchor="middle" fill="#3f4b5b" font-size="15">
+    <text x="105" y="103">Top camera</text><text x="105" y="125">Wrist camera</text>
+    <text x="297" y="103">π0.5 policy with</text><text x="297" y="125">text instruction</text>
+    <text x="489" y="103">Brick in front of</text><text x="489" y="125">inspection camera</text>
+    <text x="693" y="103">RF-DETR: cut out brick</text><text x="693" y="125">PatchCore: OK or defect</text>
+    <text x="897" y="103">π0.5 policy with</text><text x="897" y="125">target plate</text>
+  </g>
+  <g font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">
+    <rect x="267" y="184" width="60" height="28" rx="14" fill="#0054ae"/><text x="297" y="203">GPU</text>
+    <rect x="628" y="184" width="60" height="28" rx="14" fill="#0054ae"/><text x="658" y="203">GPU</text>
+    <rect x="698" y="184" width="60" height="28" rx="14" fill="#8f3a00"/><text x="728" y="203">NPU</text>
+    <rect x="867" y="184" width="60" height="28" rx="14" fill="#0054ae"/><text x="897" y="203">GPU</text>
+  </g>
+  <text x="24" y="232" font-size="14" fill="#3f4b5b">The harness script on the CPU connects all stages.</text>
+</svg>

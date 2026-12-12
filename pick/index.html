@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SO-101 brick pick</title>
+<style>
+  :root { --bg:#111614; --panel:#1a211e; --line:#2b3632; --text:#e6efe9; --muted:#9aaba3; --accent:#57d49a; --warn:#f0b44c; --bad:#ef5f5f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 18px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  #phase { padding:3px 10px; border-radius:999px; background:#253d32; color:var(--accent); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  #phase.busy { background:#3d3320; color:var(--warn); } #phase.error { background:#402222; color:var(--bad); }
+  #msg { color:var(--muted); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  main { display:grid; grid-template-columns:minmax(0, 1fr) 380px; gap:14px; padding:14px; }
+  .view { position:relative; background:#000; border-radius:10px; overflow:hidden; align-self:start; }
+  .view img { display:block; width:100%; cursor:crosshair; }
+  .legend { position:absolute; left:8px; bottom:8px; background:rgba(0,0,0,.6); padding:4px 8px; border-radius:6px; font-size:12px; color:var(--muted); }
+  aside { display:flex; flex-direction:column; gap:12px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  section h2 { margin:0 0 8px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+  button { background:#24302b; color:var(--text); border:1px solid #34433d; border-radius:7px; padding:7px 10px; font:inherit; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button.primary { background:#1f5a3f; border-color:#2b7a56; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; }
+  #stop { width:100%; background:#9c2727; border-color:#c43a3a; font-size:18px; font-weight:700; padding:12px; }
+  #torqueoff { background:#3a2424; border-color:#5a3030; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  td, th { padding:3px 4px; text-align:right; border-bottom:1px solid var(--line); }
+  td:first-child, th:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  tr.sel td { color:#ffe066; } tr.det { cursor:pointer; } tr.det:hover td { background:#202a26; }
+  .muted { color:var(--muted); font-size:12px; }
+  .warn { color:var(--warn); font-size:12px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; background:#555; }
+  .dot.on { background:var(--accent); }
+  ol { margin:0; padding-left:18px; color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SO-101 · brick pick</h1>
+  <span id="phase">…</span>
+  <span id="msg"></span>
+</header>
+<main>
+  <div>
+    <div class="view">
+      <img id="stream" src="/stream.mjpg" alt="context camera" width="640" height="480">
+      <div class="legend">click a brick to select · cyan line = source area (set it with the 4-corner button) · blue = brick in source, grey = outside · magenta = planned approach / jaw (red dot = fixed jaw) · red cross = fixed-jaw tip now</div>
+    </div>
+    <ol style="margin-top:10px">
+      <li>Torque off, move the arm by hand to where the inspection camera sees the gripper → <b>Record inspection pose</b>. Park it → <b>Record rest pose</b>.</li>
+      <li>Click a brick in the image → <b>Plan pick</b>. Check the magenta preview.</li>
+      <li><b>Pick &amp; present</b>, then <b>Place</b> (to the plate routed for its colour) or <b>Put back</b>. Space bar = STOP.</li>
+      <li><b>Data collection</b>: random plate per brick, each cycle saved as two LeRobot episodes — "pick up the &lt;colour&gt; cube for inspection" and "put cube to the &lt;plate&gt; plate" (plate where the brick is actually seen afterwards). Waits while the source area is empty.</li>
+      <li>Set the colour → plate routing once (kept until changed), then <b>Start auto</b>: it repeats pick → present → place until the source area has no routable bricks.</li>
+    </ol>
+  </div>
+  <aside>
+    <button id="stop" onclick="cmd('stop')">STOP (hold)</button>
+    <section>
+      <h2>Arm</h2>
+      <div class="row">
+        <button id="torqueoff" onclick="if(confirm('Torque off: the arm goes limp and falls if it is lifted. Continue?')) cmd('torque_off')">Torque off (free)</button>
+        <button onclick="cmd('hold')" class="m">Torque on (hold)</button>
+        <button onclick="cmd('record_inspect')" class="m">Record inspection pose</button>
+        <button onclick="cmd('record_rest')" class="m">Record rest pose</button>
+      </div>
+      <table id="joints" style="margin-top:8px"></table>
+      <div class="muted" id="tip"></div>
+    </section>
+    <section>
+      <h2>Bricks <span class="muted" id="detms"></span></h2>
+      <table id="dets"></table>
+      <div class="row" style="margin-top:6px;align-items:center">
+        <label class="muted">detection threshold <input id="thr" type="number" min="0.05" max="0.95" step="0.05" style="width:60px;background:#24302b;color:var(--text);border:1px solid #34433d;border-radius:5px;padding:3px" onchange="cmd('threshold',{t:this.value})"></label>
+        <button id="srcbtn" onclick="startSource()">Set source area (click 4 corners)</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button onclick="cmd('plan')" class="m">Plan pick</button>
+      </div>
+      <div id="plan" class="muted" style="margin-top:6px"></div>
+    </section>
+    <section style="border-color:#5a3a6a">
+      <h2>Data collection (LeRobot) <span id="recdot"></span></h2>
+      <div class="row">
+        <button class="primary" id="collectbtn" onclick="cmd('collect')">Start data collection</button>
+        <button onclick="cmd('auto_stop')">Stop after this cycle</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label class="muted" style="align-self:center">dataset
+          <input id="dsname" list="dslist" style="width:210px;background:#24302b;color:var(--text);border:1px solid #34433d;border-radius:5px;padding:3px" onkeydown="if(event.key==='Enter')setDataset()"></label>
+        <datalist id="dslist"></datalist>
+        <button id="dsbtn" onclick="setDataset()">Use dataset</button>
+        <label class="muted" style="align-self:center">dwell at inspection
+          <input id="dwell2" type="number" min="0" max="30" step="0.5" style="width:56px;background:#24302b;color:var(--text);border:1px solid #34433d;border-radius:5px;padding:3px" onchange="cmd('dwell',{s:this.value})"> s</label>
+      </div>
+      <div class="muted" style="margin-top:4px">pick episode: first motion from rest → end of the dwell · place episode: first motion to the plate → 2 s back at rest</div>
+      <div class="muted" id="cstats" style="margin-top:6px"></div>
+      <div class="muted" id="cams" style="margin-top:4px"></div>
+    </section>
+    <section>
+      <h2>Auto</h2>
+      <div class="row">
+        <button class="primary" id="autobtn" onclick="cmd('auto')">Start auto</button>
+        <button onclick="cmd('auto_stop')">Stop after this brick</button>
+        <label class="muted" style="align-self:center">dwell at inspection
+          <input id="dwell" type="number" min="0" max="30" step="0.5" style="width:56px;background:#24302b;color:var(--text);border:1px solid #34433d;border-radius:5px;padding:3px" onchange="cmd('dwell',{s:this.value})"> s</label>
+      </div>
+      <div class="muted" id="stats" style="margin-top:6px"></div>
+    </section>
+    <section>
+      <h2>Routing (colour → destination)</h2>
+      <table id="routing"></table>
+      <div class="muted" id="plates" style="margin-top:6px"></div>
+    </section>
+    <section>
+      <h2>Run (manual)</h2>
+      <div class="row">
+        <button class="primary m" id="pickbtn" onclick="cmd('pick')">Pick &amp; present</button>
+        <button class="m" onclick="cmd('place')">Place (routed plate)</button>
+        <button class="m" onclick="cmd('put_back')">Put back &amp; rest</button>
+        <button class="m" onclick="cmd('rest')">Go to rest</button>
+        <button class="m" onclick="cmd('open')">Open gripper</button>
+        <button class="m" onclick="cmd('close')">Close gripper</button>
+      </div>
+      <div class="muted" id="poses" style="margin-top:6px"></div>
+      <div class="muted" id="logdir" style="margin-top:4px;word-break:break-all"></div>
+    </section>
+  </aside>
+</main>
+<script>
+let S = null;
+const SW = {red:'#e03030', orange:'#ff8c1a', yellow:'#f2d21b', green:'#2fae4e', blue:'#2f6fe0', purple:'#b07be0', white:'#eee', other:'#777'};
+const DL = {orange:'orange plate', purple:'purple plate', green:'green plate', back:'put back', skip:'skip (leave)'};
+async function cmd(name, body = {}) {
+  const r = await fetch('/api/' + name, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json();
+  if (!j.ok) { document.getElementById('msg').textContent = '⚠ ' + j.msg; document.getElementById('msg').style.color = 'var(--bad)'; }
+  refresh();
+}
+function setDataset() {
+  const v = document.getElementById('dsname').value.trim();
+  if (v) cmd('dataset', {name: v});
+  document.getElementById('dsname').blur();
+}
+let srcPts = null;
+function startSource() {
+  srcPts = [];
+  document.getElementById('srcbtn').textContent = 'click corner 1 of 4 on the image…';
+}
+document.getElementById('stream').addEventListener('click', e => {
+  const im = e.currentTarget, b = im.getBoundingClientRect();
+  const u = (e.clientX - b.left) * 640 / b.width, v = (e.clientY - b.top) * 480 / b.height;
+  if (srcPts) {
+    srcPts.push([u, v]);
+    if (srcPts.length < 4) { document.getElementById('srcbtn').textContent = `click corner ${srcPts.length + 1} of 4 on the image…`; return; }
+    const pts = srcPts; srcPts = null;
+    document.getElementById('srcbtn').textContent = 'Set source area (click 4 corners)';
+    cmd('source_corners', {uv: pts});
+    return;
+  }
+  cmd('select', {u, v});
+});
+document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); cmd('stop'); } });
+const f1 = v => (v >= 0 ? ' ' : '') + v.toFixed(1);
+async function refresh() {
+  try { S = await (await fetch('/api/state')).json(); } catch { return; }
+  const ph = document.getElementById('phase');
+  ph.textContent = S.phase; ph.className = S.phase === 'error' ? 'error' : (S.busy ? 'busy' : '');
+  const m = document.getElementById('msg');
+  if (!m.textContent.startsWith('⚠') || S.busy) { m.textContent = S.msg; m.style.color = ''; }
+  document.getElementById('joints').innerHTML = '<tr><th>joint</th><th>reading</th><th>torque</th></tr>' +
+    S.names.map((n, i) => `<tr><td>${n}</td><td>${f1(S.readings[i])}</td><td><span class="dot ${S.torque[i] ? 'on' : ''}"></span>${S.torque[i] ? 'on' : 'off'}</td></tr>`).join('');
+  document.getElementById('tip').textContent = `fixed-jaw tip (base frame): x ${S.tip_mm[0]}  y ${S.tip_mm[1]}  z ${S.tip_mm[2]} mm`;
+  document.getElementById('detms').textContent = S.det_ms ? `· ${S.det_ms} ms / detection` : '';
+  document.getElementById('dets').innerHTML = '<tr><th>#</th><th>colour</th><th>→</th><th>conf</th><th>x mm</th><th>y mm</th><th>yaw°</th><th>IoU</th></tr>' +
+    S.dets.map((d, i) => `<tr class="det ${d.selected ? 'sel' : ''}" onclick="cmd('select',{index:${i}})" style="${d.in_source ? '' : 'opacity:.5'}"><td>${i}</td><td><span class="dot" style="background:${SW[d.color]}"></span>${d.color}</td><td>${d.dest}</td><td>${d.conf}</td><td>${d.x_mm}</td><td>${d.y_mm}</td><td>${d.yaw_deg}</td><td>${d.iou}</td></tr>`).join('') +
+    `<tr><td colspan="8" class="muted">${S.dets.filter(d => d.in_source).length} in the source area${S.source_found ? '' : ' (source area not found!)'}</td></tr>`;
+  const rt = document.getElementById('routing');
+  if (!rt.contains(document.activeElement)) rt.innerHTML = S.colors.map(c => `<tr><td><span class="dot" style="background:${SW[c]}"></span>${c}</td><td><select onchange="cmd('routing',{color:'${c}',dest:this.value})" style="background:#24302b;color:var(--text);border:1px solid #34433d;border-radius:5px;padding:2px">` +
+    S.dests.map(d => `<option value="${d}" ${S.routing[c] === d ? 'selected' : ''}>${DL[d]}</option>`).join('') + '</select></td></tr>').join('');
+  document.getElementById('plates').innerHTML = 'plates seen: ' + (Object.entries(S.plates).map(([k, v]) => `${k} (${v.x_mm}, ${v.y_mm}) mm`).join(' · ') || '<span class="warn">none</span>');
+  const th = document.getElementById('thr'); if (document.activeElement !== th) th.value = S.threshold;
+  for (const id of ['dwell', 'dwell2']) { const dw = document.getElementById(id); if (document.activeElement !== dw) dw.value = S.dwell_s; }
+  const ds = document.getElementById('dsname'); if (document.activeElement !== ds) ds.value = S.dataset;
+  document.getElementById('dslist').innerHTML = (S.datasets || []).map(d => `<option value="${d}">`).join('');
+  document.getElementById('dsbtn').disabled = S.busy && S.collect;
+  document.getElementById('stats').innerHTML = `${S.auto ? '<b style="color:var(--warn)">AUTO running</b> · ' : ''}placed ${S.stats.placed} · missed ${S.stats.missed} · skipped ${S.stats.skipped}`;
+  document.getElementById('autobtn').disabled = S.busy || !S.poses.inspect;
+  document.getElementById('collectbtn').disabled = S.busy || !S.poses.inspect;
+  document.getElementById('recdot').innerHTML = S.recording ? '<b style="color:#ff4d4d">● REC</b>' : (S.collect ? '<b style="color:var(--warn)">running</b>' : '');
+  const c = S.cstats, r = S.rec || {};
+  document.getElementById('cstats').innerHTML = `this run: cycles ${c.cycles} · pick episodes ${c.pick_eps} · place episodes ${c.place_eps} · discarded ${c.discarded} · not verified ${c.unverified}` +
+    (Object.keys(c.plates).length ? '<br>placed on: ' + Object.entries(c.plates).map(([k, v]) => `${k} ${v}`).join(' · ') : '') +
+    `<br>episodes saved ${r.committed ?? 0} · in dataset ${r.imported ?? 0} · converting ${r.pending ?? 0} (converter ${S.converter || 'idle'})<br><span style="word-break:break-all">${S.dataset_path}${(S.datasets || []).includes(S.dataset) ? '' : ' (new)'}</span>`;
+  document.getElementById('cams').innerHTML = 'cameras: ' + Object.entries(S.cams).map(([k, ok]) => `<span class="dot ${ok ? 'on' : ''}" style="${ok ? '' : 'background:var(--bad)'}"></span>${k}`).join(' &nbsp; ');
+  const p = S.plan;
+  document.getElementById('plan').innerHTML = p ?
+    `jaw ${p.jaw_deg.toFixed(0)}° · tilt at grasp ${p.rot_err_deg.toFixed(1)}° (top of approach ${p.approach_tilt_deg.toFixed(0)}°) · lowest link ${p.min_link_z_mm.toFixed(0)} mm above table` +
+    (p.warnings.length ? '<div class="warn">' + p.warnings.join('<br>') + '</div>' : '') : 'no plan';
+  const fmt = a => a ? '[' + a.map(v => v.toFixed(0)).join(', ') + ']' : '<span class="warn">not recorded</span>';
+  document.getElementById('poses').innerHTML = `inspection pose ${fmt(S.poses.inspect)}<br>rest pose ${fmt(S.poses.rest)}` + (S.holding ? `<br><b style="color:var(--accent)">holding the ${S.holding} brick → ${DL[S.routing[S.holding]]}</b>` : '');
+  document.getElementById('logdir').textContent = S.log_dir ? 'execution log: ' + S.log_dir : '';
+  document.querySelectorAll('button.m').forEach(b => b.disabled = S.busy);
+  document.getElementById('pickbtn').disabled = S.busy || !p || !S.poses.inspect;
+}
+setInterval(refresh, 250); refresh();
+</script>
+</body>
+</html>

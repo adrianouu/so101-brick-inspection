@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.png
+!assets/*.png
+*.npy
+*.log
+*.pth
+*.pt
+.venv*/
+pick/.deps/
+pick/.venv-*/
+pick/datasets/
+pick/recordings/
+pick/logs/
